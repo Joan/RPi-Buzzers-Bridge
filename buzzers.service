@@ -1,0 +1,13 @@
+[Unit]
+Description=Buzzers listener
+After=network.target network-setup.service
+Requires=network-setup.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /home/rpi/Documents/buzzers.py
+Restart=on-failure
+User=rpi
+
+[Install]
+WantedBy=multi-user.target

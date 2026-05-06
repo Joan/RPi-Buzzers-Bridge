@@ -1,0 +1,12 @@
+[Unit]
+Description=Pi button listener
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /home/rpi/Documents/pi-button.py
+Restart=always
+User=root
+
+[Install]
+WantedBy=multi-user.target
