@@ -30,15 +30,15 @@ def find_devices():
 		'blue': None,
 		'yellow': None,
 	}
-	ps3_buzzers = None
+	ps3_buzzers = []
 	
-	for path in evdev.list_devices():
+	for path in sorted(evdev.list_devices()):
 		
 		device = evdev.InputDevice(path)
 		name = device.name.lower()
 		
 		if 'wbuzz' in name:
-			ps3_buzzers = path
+			ps3_buzzers.append(path)
 		else:
 			for buzzer in xbox_buzzers:
 				if "Microsoft X-Box 360 Big Button" in device.name and buzzer in device.name:
@@ -108,20 +108,20 @@ PS3_BUTTONS = {
 	4: 'blue',
 }
 
-async def watch_ps3(path):
+async def watch_ps3(path, receiver_index):
 	
 	device = evdev.InputDevice(path)
-	print(f"Listening to PS3 buzzers on {path}")
+	print(f"Listening to PS3 buzzers (receiver #{receiver_index}) on {path}")
 	
 	async for event in device.async_read_loop():
 		if event.type == evdev.ecodes.EV_KEY and event.value == 1:
 			index = event.code - 704
 			buzzer = index // 5
+			buzzer_num = (buzzer + 1) + receiver_index * 4
+			buzzer_name = f"ps3_wbuzz_{buzzer_num}"
 			button_index = index % 5
-			buzzer_num = buzzer if buzzer is not None else None
 			button = PS3_BUTTONS.get(button_index)
-			if buzzer_num is not None and button is not None:
-				buzzer_name = f"ps3_wbuzz_{buzzer}"
+			if buzzer is not None and button is not None:
 				led.blink(on_time=0.15, off_time=0, n=1, background=True)
 				print(f"PS3 Wbuzz #{buzzer_num} ({buzzer_name}) pressed on {button}")
 				if sio.connected:
@@ -152,7 +152,7 @@ async def main():
 	while True:
 		xbox_buzzers, ps3_buzzers = find_devices()
 		xbox_found = not None in xbox_buzzers.values()
-		ps3_found = ps3_buzzers is not None
+		ps3_found = len(ps3_buzzers) > 0
 		
 		if not xbox_found and not ps3_found:
 			if attempt == 1:
@@ -163,14 +163,15 @@ async def main():
 			if xbox_found:
 				print("Xbox BB buzzers found")
 			if ps3_found:
-				print("PS3 buzzers found")
+				count = len(ps3_buzzers)
+				print(f"PS3 buzzers found ({count} receiver{'s' if count > 1 else ''})")
 			break
 	
 	tasks = [connect_to_server(xbox_found, ps3_found)]
 	if xbox_found:
 		tasks += [watch_xbox(path, buzzer) for buzzer, path in xbox_buzzers.items() if path]
 	if ps3_found:
-		tasks.append(watch_ps3(ps3_buzzers))
+		tasks += [watch_ps3(path, i) for i, path in enumerate(ps3_buzzers)]
 	await asyncio.gather(*tasks)
 
 asyncio.run(main())
